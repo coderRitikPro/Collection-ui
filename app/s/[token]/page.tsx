@@ -34,6 +34,9 @@ export default function SharedLedger() {
   const filtered = Object.values(f).some(Boolean);
   const c = data?.collection;
   const b = c ? balanceInfo(c.currentBalance, c.counterparty.name) : null;
+  // This page is read by the counterparty too, so avoid "I/you" and name the person instead.
+  const who = c?.counterparty.name ?? "Counterparty";
+  const netLabel = (tone: string) => (tone === "get" ? `${who} owes` : tone === "pay" ? `Owed to ${who}` : "Settled");
 
   if (err) {
     return (
@@ -64,11 +67,10 @@ export default function SharedLedger() {
 
       {c && b && (
         <div className="sum">
-          {c.targetAmount && <div><span>Agreed price</span><b>{inr(c.targetAmount)}</b></div>}
-          <div><span>Total paid</span><b className="pay">{inr(c.totalPaid)}</b></div>
-          <div><span>Total received</span><b className="get">{inr(c.totalReceived)}</b></div>
+          <div><span>Paid to {who}</span><b className="pay">{inr(c.totalPaid)}</b></div>
+          <div><span>{who} paid</span><b className="get">{inr(c.totalReceived)}</b></div>
           <div className={`net ${b.tone}`}>
-            <span>{b.short}</span>
+            <span>{netLabel(b.tone)}</span>
             <b className={b.tone}>{inr(Math.abs(Number(c.currentBalance)))}</b>
           </div>
         </div>
@@ -82,9 +84,9 @@ export default function SharedLedger() {
 
       <div className="filters">
         <select value={f.direction} onChange={(e) => setFilter("direction", e.target.value)} aria-label="Direction">
-          <option value="">Paid and received</option>
-          <option value="PAID_BY_ME">Paid</option>
-          <option value="RECEIVED_BY_ME">Received</option>
+          <option value="">All entries</option>
+          <option value="PAID_BY_ME">Paid to {who}</option>
+          <option value="RECEIVED_BY_ME">{who} paid</option>
         </select>
         <select value={f.mode} onChange={(e) => setFilter("mode", e.target.value)} aria-label="Payment mode">
           <option value="">Any mode</option>
@@ -97,7 +99,7 @@ export default function SharedLedger() {
 
       {filtered && data && (
         <p style={{ margin: "0 0 8px", color: "var(--mute)" }}>
-          Filtered subtotal: paid {inr(data.filteredPaid)}, received {inr(data.filteredReceived)}.
+          Filtered subtotal: paid to {who} {inr(data.filteredPaid)}, {who} paid {inr(data.filteredReceived)}.
           Running balance still reflects the full ledger.
         </p>
       )}
@@ -108,8 +110,8 @@ export default function SharedLedger() {
             <tr>
               <th>Date</th>
               <th>Details &amp; mode</th>
-              <th className="n">Paid (out)</th>
-              <th className="n">Received (in)</th>
+              <th className="n">Paid to {who}</th>
+              <th className="n">{who} paid</th>
               <th className="n">Running balance</th>
             </tr>
           </thead>
@@ -134,7 +136,7 @@ export default function SharedLedger() {
                   <td className="n in">{t.direction === "RECEIVED_BY_ME" ? inr(t.amount) : ""}</td>
                   <td className="n">
                     <b className={rb.tone}>{inr(Math.abs(Number(t.runningBalance)))}</b>
-                    <small>{rb.tone === "get" ? "to receive" : rb.tone === "pay" ? "to pay" : "settled"}</small>
+                    <small>{netLabel(rb.tone)}</small>
                   </td>
                 </tr>
               );

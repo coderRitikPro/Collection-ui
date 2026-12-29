@@ -44,3 +44,14 @@ td.out{color:var(--pay)}td.in{color:var(--get)}td small{display:block;color:var(
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .err{color:var(--pay);margin:8px 0}.empty{padding:28px;text-align:center;color:var(--mute);border:1px dashed var(--rule)}
 .auth{max-width:380px;margin:12vh auto;padding:0 16px}
+.seg button.on:not(.paid):not(.recv){background:var(--accent);color:#fff;border-color:var(--accent)}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.choice button{text-align:left;padding:10px 12px}.choice button b{display:block}.choice button small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.choice button.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.paymodes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.paymodes button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px}.paymodes button span{font-size:20px}
+.paymodes button.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent)}
+.bill{border:1px solid var(--rule);margin-bottom:10px;overflow-x:auto}.bill table{min-width:0}
+.bill th,.bill td{padding:4px}.bill td input,.bill td select{padding:5px 6px}.bill td:nth-child(2),.bill td:nth-child(4){width:72px}
+.bill-foot{display:flex;justify-content:space-between;align-items:center;padding:6px}.bill-foot b{font-size:17px;margin-left:6px}
+@media (prefers-color-scheme:dark){.seg button.on:not(.paid):not(.recv){color:#10161f}}

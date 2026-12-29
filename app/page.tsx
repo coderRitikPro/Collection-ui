@@ -52,52 +52,52 @@ export default function Dashboard() {
       <div className="cards">
         {list?.content.map((c) => {
           const b = balanceInfo(c.currentBalance, c.counterparty.name);
-          const pct = c.targetAmount ? Math.max(0, Math.min(100, ((Number(c.targetAmount) - Math.abs(Number(c.currentBalance))) / Number(c.targetAmount)) * 100)) : null;
           return (
             <Link key={c.id} href={`/collections/${c.id}`} className={`card ${b.tone}`}>
               <div className="row"><div><b>{c.title}</b><br /><small>{c.counterparty.name} · {c.counterparty.category.toLowerCase()}</small></div>
-                <div className={b.tone} style={{ textAlign: "right" }}><b className="num">{b.tone === "even" ? "Settled ₹0" : inr(Math.abs(Number(c.currentBalance)))}</b><br /><small>{b.tone === "get" ? "You will get" : b.tone === "pay" ? "You need to pay" : ""}</small></div></div>
-              {pct !== null && <><div className="bar"><i style={{ width: `${pct}%` }} /></div>
-                <small>{inr(Number(c.targetAmount) - Math.abs(Number(c.currentBalance)))} of {inr(c.targetAmount!)} paid — {Math.round(pct)}%</small></>}
+                <div className={b.tone} style={{ textAlign: "right" }}><b className="num">{b.tone === "even" ? "Settled ₹0" : inr(Math.abs(Number(c.currentBalance)))}</b><br /><small>{b.tone === "even" ? "" : b.short}</small></div></div>
+              <small>I paid {inr(c.totalPaid)} · {c.counterparty.name} paid {inr(c.totalReceived)}</small>
             </Link>
           );
         })}
         {list && list.content.length === 0 && <div className="empty">No collections here yet. Create one to start tracking a balance.</div>}
       </div>
       {list && list.totalElements > 0 && <Pager page={list.number} totalPages={list.totalPages} total={list.totalElements} size={size} noun="collections" onPage={setPage} onSize={(n) => { setSize(n); setPage(0); }} />}
-      {open && <NewCollection onClose={() => setOpen(false)} onDone={() => { setOpen(false); load(); }} />}
+      {/* After creating, open the collection so the first entry (I paid / <Name> paid) can be added right away */}
+      {open && <NewCollection onClose={() => setOpen(false)} onDone={(cid) => { setOpen(false); r.push(`/collections/${cid}`); }} />}
     </div>
   );
 }
 
-function NewCollection({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [f, setF] = useState({ title: "", counterpartyName: "", phone: "", category: "DEALER", type: "FIXED_TARGET", amount: "", direction: "I_OWE" });
-  const [err, setErr] = useState("");
-  const set = (k: string, v: string) => setF({ ...f, [k]: v });
+function NewCollection({ onClose, onDone }: { onClose: () => void; onDone: (id: number) => void }) {
+  // Only who the collection is with. No target or opening amount: the balance comes from "I paid" / "<Name> paid" entries.
+  const [f, setF] = useState({ counterpartyName: "", phone: "", category: "FRIEND", title: "" });
+  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const set = (k: string, v: string) => { setF({ ...f, [k]: v }); setErr(""); };
   async function save() {
+    if (!f.counterpartyName.trim()) { setErr("Enter the person's name."); return; }
+    setBusy(true);
     try {
-      await api("/api/collections", { method: "POST", body: JSON.stringify({ ...f, amount: f.amount === "" ? null : Number(f.amount) }) });
-      onDone();
-    } catch (e: any) { setErr(e.message); }
+      const created = await api<Col>("/api/collections", { method: "POST", body: JSON.stringify({
+        counterpartyName: f.counterpartyName.trim(), phone: f.phone.trim() || null, category: f.category, title: f.title.trim() || null,
+      }) });
+      onDone(created.id);
+    } catch (e: any) { setErr(e.message); setBusy(false); }
   }
   return (
     <div className="modal-bg" onClick={onClose}><div className="modal" onClick={(e) => e.stopPropagation()}>
       <h2>New collection</h2>
-      <label>Collection name<input value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="Plot 14 — Dealer Ramesh" /></label>
       <div className="two">
-        <label>Person<input value={f.counterpartyName} onChange={(e) => set("counterpartyName", e.target.value)} /></label>
-        <label>Phone<input value={f.phone} onChange={(e) => set("phone", e.target.value)} /></label>
+        <label>Person&apos;s name<input autoFocus value={f.counterpartyName} onChange={(e) => set("counterpartyName", e.target.value)} placeholder="Ramesh" /></label>
+        <label>Phone (optional)<input value={f.phone} onChange={(e) => set("phone", e.target.value)} /></label>
       </div>
-      <div className="two">
-        <label>Category<select value={f.category} onChange={(e) => set("category", e.target.value)}>{["DEALER", "FRIEND", "FAMILY", "VENDOR", "OTHER"].map((c) => <option key={c}>{c}</option>)}</select></label>
-        <label>Type<select value={f.type} onChange={(e) => set("type", e.target.value)}><option value="FIXED_TARGET">Fixed-target deal</option><option value="OPEN_LEDGER">Open running ledger</option></select></label>
-      </div>
-      <div className="two">
-        <label>{f.type === "FIXED_TARGET" ? "Target amount (₹)" : "Opening amount (₹, optional)"}<input type="number" min="0" value={f.amount} onChange={(e) => set("amount", e.target.value)} /></label>
-        <label>Opening direction<select value={f.direction} onChange={(e) => set("direction", e.target.value)}><option value="I_OWE">I owe them</option><option value="THEY_OWE">They owe me</option></select></label>
-      </div>
+      <label>Category<select value={f.category} onChange={(e) => set("category", e.target.value)}>
+        {[["FRIEND", "Friend"], ["FAMILY", "Family"], ["DEALER", "Dealer"], ["VENDOR", "Vendor / shop"], ["OTHER", "Other"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select></label>
+      <label>Collection name (optional)<input value={f.title} onChange={(e) => set("title", e.target.value)} placeholder={f.counterpartyName.trim() || "Defaults to the person's name"} /></label>
+      <p style={{ color: "var(--mute)", margin: "4px 0 10px", fontSize: 13 }}>Starts at ₹0. Add “I paid” or “{f.counterpartyName.trim() || "They"} paid” entries and the app works out who owes whom.</p>
       {err && <div className="err">{err}</div>}
-      <button className="primary" onClick={save}>Create collection</button> <button onClick={onClose}>Cancel</button>
+      <button className="primary" onClick={save} disabled={busy}>{busy ? "Creating…" : "Create collection"}</button> <button onClick={onClose}>Cancel</button>
     </div></div>
   );
 }
